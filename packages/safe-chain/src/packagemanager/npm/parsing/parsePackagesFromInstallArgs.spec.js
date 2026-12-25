@@ -112,6 +112,162 @@ describe("parsePackagesFromInstallArgs", () => {
     ]);
   });
 
+  it("should set the default tag from the combined --tag=value form", () => {
+    const args = ["install", "react", "--tag=next"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "react", version: "next" }]);
+  });
+
+  it("should treat the combined and separate --tag forms the same", () => {
+    const combined = parsePackagesFromInstallArgs([
+      "install",
+      "express",
+      "lodash@4.17.21",
+      "--tag=beta",
+    ]);
+    const separate = parsePackagesFromInstallArgs([
+      "install",
+      "express",
+      "lodash@4.17.21",
+      "--tag",
+      "beta",
+    ]);
+
+    assert.deepEqual(combined, [
+      { name: "express", version: "beta" },
+      { name: "lodash", version: "4.17.21" },
+    ]);
+    assert.deepEqual(combined, separate);
+  });
+
+  it("should split a combined option on the first = only", () => {
+    const args = ["install", "--tag=a=b", "react"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "react", version: "a=b" }]);
+  });
+
+  it("should not consume the next argument for any combined --opt=value option", () => {
+    const args = [
+      "install",
+      "--registry=https://registry.example.com",
+      "express@4.17.1",
+      "--workspace=packages/a",
+      "lodash",
+    ];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [
+      { name: "express", version: "4.17.1" },
+      { name: "lodash", version: "latest" },
+    ]);
+  });
+
+  it("should use the last --tag when it is given more than once", () => {
+    const args = ["install", "--tag", "next", "react", "--tag=beta"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "react", version: "beta" }]);
+  });
+
+  it("should keep the latest tag when --tag has no value", () => {
+    assert.deepEqual(parsePackagesFromInstallArgs(["install", "react", "--tag"]), [
+      { name: "react", version: "latest" },
+    ]);
+    assert.deepEqual(parsePackagesFromInstallArgs(["install", "react", "--tag="]), [
+      { name: "react", version: "latest" },
+    ]);
+  });
+
+  it("should not read a following option as the value of --tag", () => {
+    const args = ["install", "--tag", "--save-dev", "react"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "react", version: "latest" }]);
+  });
+
+  it("should not skip a package that follows an option whose value is another option", () => {
+    const args = ["install", "--registry", "--save-dev", "express@4.17.1"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "express", version: "4.17.1" }]);
+  });
+
+  it("should skip the value of a value-taking shorthand", () => {
+    const args = [
+      "install",
+      "-w",
+      "packages/a",
+      "-C",
+      "./dir",
+      "-reg",
+      "https://registry.example.com",
+      "express@4.17.1",
+    ];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "express", version: "4.17.1" }]);
+  });
+
+  it("should not skip the package after a boolean shorthand", () => {
+    const args = ["install", "-S", "express@4.17.1", "-SD", "lodash"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [
+      { name: "express", version: "4.17.1" },
+      { name: "lodash", version: "latest" },
+    ]);
+  });
+
+  it("should skip the value of value-taking options missing from the old list", () => {
+    const args = [
+      "install",
+      "--prefix",
+      "./dir",
+      "--install-strategy",
+      "hoisted",
+      "--otp",
+      "123456",
+      "express@4.17.1",
+    ];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [{ name: "express", version: "4.17.1" }]);
+  });
+
+  it("should treat every argument after -- as a package", () => {
+    const args = ["install", "--tag", "next", "--", "--save-dev", "lodash"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [
+      { name: "--save-dev", version: "next" },
+      { name: "lodash", version: "next" },
+    ]);
+  });
+
+  it("should not read a --tag given after -- as an option", () => {
+    const args = ["install", "react", "--", "--tag", "beta"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [
+      { name: "react", version: "latest" },
+      { name: "--tag", version: "latest" },
+      { name: "beta", version: "latest" },
+    ]);
+  });
+
   it("should ignore alias", () => {
     const args = ["install", "express@npm:express@4.17.1"];
 
