@@ -245,6 +245,18 @@ describe("parsePackagesFromInstallArgs", () => {
     assert.deepEqual(result, [{ name: "express", version: "4.17.1" }]);
   });
 
+  it("should not skip a package that follows an option npm does not know", () => {
+    // npm's key is --userconfig; --user-config is an unknown flag, so "x" is a package
+    const args = ["install", "--user-config", "x", "react"];
+
+    const result = parsePackagesFromInstallArgs(args);
+
+    assert.deepEqual(result, [
+      { name: "x", version: "latest" },
+      { name: "react", version: "latest" },
+    ]);
+  });
+
   it("should treat every argument after -- as a package", () => {
     const args = ["install", "--tag", "next", "--", "--save-dev", "lodash"];
 
